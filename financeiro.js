@@ -1900,7 +1900,21 @@ function mostrarFaturaFinanceiro() {
     campos.pendente.textContent =
         formatarDinheiro(pendente / 100);
 
+    
     campos.botaoBaixar.disabled = pendente <= 0;
+
+    const botaoEstornarFatura =
+        document.getElementById(
+            "financeiro-estornar-fatura"
+        );
+
+    if (botaoEstornarFatura) {
+
+        botaoEstornarFatura.disabled =
+            !ultimoGrupoPagamentoFaturaFinanceiro();
+
+    }
+
 
     if (!campos.cartao.value || !campos.mes.value) {
 
@@ -2024,7 +2038,31 @@ function mostrarFaturaFinanceiro() {
 
         }
 
+        
+        if (ultimoPagamentoFaturaFinanceiro(parcela)) {
+
+            const botaoEstornar =
+                document.createElement("button");
+
+            botaoEstornar.type = "button";
+
+            botaoEstornar.className =
+                "botao-excluir";
+
+            botaoEstornar.textContent =
+                "Estornar último pagamento";
+
+            botaoEstornar.addEventListener(
+                "click",
+                () => estornarParcelaFaturaFinanceiro(parcela)
+            );
+
+            item.appendChild(botaoEstornar);
+
+        }
+
         campos.lista.appendChild(item);
+
 
 
     });
@@ -2068,10 +2106,19 @@ function iniciarFaturasFinanceiro() {
         mostrarFaturaFinanceiro
     );
 
+    
     campos.botaoBaixar?.addEventListener(
         "click",
         baixarFaturaCompletaFinanceiro
     );
+
+    document.getElementById(
+        "financeiro-estornar-fatura"
+    )?.addEventListener(
+        "click",
+        estornarFaturaCompletaFinanceiro
+    );
+
 
 
     document.querySelector(
@@ -2369,6 +2416,252 @@ function baixarFaturaCompletaFinanceiro() {
         formatarDinheiro(totalPendente / 100)
 
     );
+
+}
+
+// =========================================
+// ESTORNO DE PAGAMENTOS
+// =========================================
+
+function historicoFaturaFinanceiro(parcela) {
+
+    return Array.isArray(parcela.historicoPagamentos)
+        ? parcela.historicoPagamentos
+        : [];
+
+}
+
+function ultimoPagamentoFaturaFinanceiro(parcela) {
+
+    const historico =
+        historicoFaturaFinanceiro(parcela);
+
+    return historico[historico.length - 1] || null;
+
+}
+
+function aplicarEstornoFinanceiro(parcela) {
+
+    const historico =
+        historicoFaturaFinanceiro(parcela);
+
+    const pagamento =
+        ultimoPagamentoFaturaFinanceiro(parcela);
+
+    if (!pagamento) {
+        throw new Error("Pagamento não encontrado.");
+    }
+
+    const valorEstorno =
+        centavosFaturaFinanceiro(pagamento.valor);
+
+    const valorPago =
+        centavosFaturaFinanceiro(parcela.valorPago);
+
+    if (
+        valorEstorno <= 0 ||
+        valorEstorno > valorPago
+    ) {
+        throw new Error("Valor de estorno inválido.");
+    }
+
+    parcela.valorPago =
+        (valorPago - valorEstorno) / 100;
+
+    parcela.historicoPagamentos =
+        historico.slice(0, -1);
+
+    parcela.situacao =
+        parcela.valorPago === 0
+            ? "Pendente"
+            : saldoParcelaFatura(parcela) === 0
+                ? "Pago"
+                : "Parcial";
+
+    parcela.dataPagamento =
+        ultimoPagamentoFaturaFinanceiro(parcela)?.data || "";
+
+    return valorEstorno;
+
+}
+
+function executarEstornoFinanceiro(parcelas) {
+
+    const backup =
+        JSON.stringify(lancamentosFinanceiros);
+
+    let totalEstornado = 0;
+
+    try {
+
+        parcelas.forEach(parcela => {
+
+            totalEstornado +=
+                aplicarEstornoFinanceiro(parcela);
+
+        });
+
+        salvarLancamentosFinanceiros();
+
+    } catch (erro) {
+
+        lancamentosFinanceiros =
+            JSON.parse(backup);
+
+        mostrarLancamentosFinanceiros();
+        mostrarFaturaFinanceiro();
+
+        alert(
+            "Não foi possível realizar o estorno."
+        );
+
+        return;
+
+    }
+
+    mostrarLancamentosFinanceiros();
+    mostrarFaturaFinanceiro();
+
+    alert(
+        "Estorno realizado com sucesso!\n\n" +
+        "Valor estornado: " +
+        formatarDinheiro(totalEstornado / 100)
+    );
+
+}
+
+function estornarParcelaFaturaFinanceiro(parcela) {
+
+    if (!parcelasFaturaFinanceiro().includes(parcela)) {
+        alert("Consulte novamente a fatura.");
+        return;
+    }
+
+    const pagamento =
+        ultimoPagamentoFaturaFinanceiro(parcela);
+
+    if (!pagamento) {
+
+        alert("Não existe pagamento registrado para estornar.");
+        return;
+
+    }
+
+    const confirmar = confirm(
+
+        "ESTORNAR ÚLTIMO PAGAMENTO?\n\n" +
+
+        parcela.descricao + "\n" +
+
+        "Valor: " +
+        formatarDinheiro(pagamento.valor) + "\n" +
+
+        "Data: " +
+        formatarDataFinanceiro(pagamento.data) + "\n\n" +
+
+        "O valor voltará a ficar pendente."
+
+    );
+
+    if (!confirmar) {
+        return;
+    }
+
+    executarEstornoFinanceiro([parcela]);
+
+}
+
+// =========================================
+// ESTORNO DA FATURA COMPLETA
+// =========================================
+
+function ultimoGrupoPagamentoFaturaFinanceiro() {
+
+    const pagamentos =
+        parcelasFaturaFinanceiro().flatMap(
+            parcela =>
+                historicoFaturaFinanceiro(parcela)
+        ).filter(
+            pagamento =>
+                pagamento.tipo === "Fatura" &&
+                String(pagamento.id).startsWith("fatura-")
+        );
+
+    pagamentos.sort(
+        (a, b) =>
+            Number(String(b.id).replace("fatura-", "")) -
+            Number(String(a.id).replace("fatura-", ""))
+    );
+
+    return pagamentos[0]?.id || null;
+
+}
+
+function estornarFaturaCompletaFinanceiro() {
+
+    const grupo =
+        ultimoGrupoPagamentoFaturaFinanceiro();
+
+    if (!grupo) {
+
+        alert("Não existe pagamento coletivo para estornar.");
+        return;
+
+    }
+
+    const parcelas =
+        parcelasFaturaFinanceiro().filter(
+            parcela =>
+                historicoFaturaFinanceiro(parcela).some(
+                    pagamento => pagamento.id === grupo
+                )
+        );
+
+    const existePagamentoPosterior =
+        parcelas.some(
+            parcela =>
+                ultimoPagamentoFaturaFinanceiro(parcela)?.id !== grupo
+        );
+
+    if (existePagamentoPosterior) {
+
+        alert(
+            "Existem pagamentos posteriores. " +
+            "Estorne primeiro os pagamentos mais recentes."
+        );
+
+        return;
+
+    }
+
+    const totalEstorno =
+        parcelas.reduce(
+            (soma, parcela) =>
+                soma + centavosFaturaFinanceiro(
+                    ultimoPagamentoFaturaFinanceiro(parcela).valor
+                ),
+            0
+        );
+
+    const confirmar = confirm(
+
+        "ESTORNAR PAGAMENTO DA FATURA?\n\n" +
+
+        "Parcelas: " +
+        parcelas.length + "\n" +
+
+        "Valor do estorno: " +
+        formatarDinheiro(totalEstorno / 100) + "\n\n" +
+
+        "Os valores voltarão a ficar pendentes."
+
+    );
+
+    if (!confirmar) {
+        return;
+    }
+
+    executarEstornoFinanceiro(parcelas);
 
 }
 
