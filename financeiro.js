@@ -1986,7 +1986,46 @@ function mostrarFaturaFinanceiro() {
 
         `;
 
+        
+        if (saldo > 0) {
+
+            const botaoPagar =
+                document.createElement("button");
+
+            botaoPagar.type = "button";
+
+            botaoPagar.className =
+                "botao-principal";
+
+            botaoPagar.textContent =
+                "Dar baixa nesta parcela";
+
+            botaoPagar.addEventListener(
+                "click",
+                () => baixarParcelaFaturaFinanceiro(parcela)
+            );
+
+            item.appendChild(botaoPagar);
+
+        }
+
+        if (parcela.dataPagamento) {
+
+            const infoPagamento =
+                document.createElement("p");
+
+            infoPagamento.textContent =
+                "Último pagamento: " +
+                formatarDataFinanceiro(
+                    parcela.dataPagamento
+                );
+
+            item.appendChild(infoPagamento);
+
+        }
+
         campos.lista.appendChild(item);
+
 
     });
 
@@ -2023,10 +2062,17 @@ function iniciarFaturasFinanceiro() {
         mostrarFaturaFinanceiro
     );
 
+   
     campos.mes.addEventListener(
         "change",
         mostrarFaturaFinanceiro
     );
+
+    campos.botaoBaixar?.addEventListener(
+        "click",
+        baixarFaturaCompletaFinanceiro
+    );
+
 
     document.querySelector(
         '[data-pagina="financeiro"]'
@@ -2037,6 +2083,292 @@ function iniciarFaturasFinanceiro() {
         mostrarFaturaFinanceiro();
 
     });
+
+}
+
+// =========================================
+// BAIXA INDIVIDUAL DE PARCELA
+// =========================================
+
+function baixarParcelaFaturaFinanceiro(parcela) {
+
+    if (!parcelasFaturaFinanceiro().includes(parcela)) {
+        alert("Consulte novamente a fatura.");
+        return;
+    }
+
+    const campos = elementosFaturaFinanceiro();
+
+    const dataPagamento =
+        campos.dataPagamento?.value;
+
+    if (
+        !dataPagamento ||
+        dataPagamento > obterDataHojeFinanceiro()
+    ) {
+        alert("Informe uma data de pagamento válida.");
+        return;
+    }
+
+    const saldo = saldoParcelaFatura(parcela);
+
+    if (saldo <= 0) {
+        alert("Esta parcela já está quitada.");
+        return;
+    }
+
+    const resposta = prompt(
+        "Informe o valor que deseja pagar.\n" +
+        "Saldo pendente: " +
+        formatarDinheiro(saldo / 100),
+        (saldo / 100).toFixed(2).replace(".", ",")
+    );
+
+    if (resposta === null) {
+        return;
+    }
+
+    const textoValor =
+        resposta.trim().replace(",", ".");
+
+    if (!/^\d+(\.\d{1,2})?$/.test(textoValor)) {
+        alert("Informe um valor válido.");
+        return;
+    }
+
+    const valorCentavos =
+        centavosFaturaFinanceiro(Number(textoValor));
+
+    if (
+        !Number.isSafeInteger(valorCentavos) ||
+        valorCentavos <= 0 ||
+        valorCentavos > saldo
+    ) {
+        alert("O valor deve ser maior que zero e não pode ultrapassar o saldo pendente.");
+        return;
+    }
+
+    const confirmar = confirm(
+        "Confirmar pagamento?\n\n" +
+        parcela.descricao + "\n" +
+        "Valor: " +
+        formatarDinheiro(valorCentavos / 100) + "\n" +
+        "Data: " +
+        formatarDataFinanceiro(dataPagamento)
+    );
+
+    if (!confirmar) {
+        return;
+    }
+
+    const estadoAnterior = JSON.stringify(parcela);
+
+    const valorPagoAnterior =
+        centavosFaturaFinanceiro(parcela.valorPago);
+
+    const novoValorPago =
+        valorPagoAnterior + valorCentavos;
+
+    const historico =
+        Array.isArray(parcela.historicoPagamentos)
+            ? parcela.historicoPagamentos
+            : [];
+
+    parcela.historicoPagamentos = [
+        ...historico,
+        {
+            id: Date.now(),
+            data: dataPagamento,
+            valor: valorCentavos / 100,
+            tipo: "Individual"
+        }
+    ];
+
+    parcela.valorPago =
+        novoValorPago / 100;
+
+    parcela.dataPagamento =
+        dataPagamento;
+
+    parcela.situacao =
+        saldoParcelaFatura(parcela) === 0
+            ? "Pago"
+            : "Parcial";
+
+    try {
+
+        salvarLancamentosFinanceiros();
+
+    } catch (erro) {
+
+        const anterior = JSON.parse(estadoAnterior);
+
+        Object.keys(parcela).forEach(
+            chave => delete parcela[chave]
+        );
+
+        Object.assign(parcela, anterior);
+
+        alert("Não foi possível salvar o pagamento.");
+        return;
+
+    }
+
+    mostrarLancamentosFinanceiros();
+
+    mostrarFaturaFinanceiro();
+
+    alert("Pagamento registrado com sucesso!");
+
+}
+
+// =========================================
+// BAIXA COMPLETA DA FATURA DO CARTÃO
+// =========================================
+
+function baixarFaturaCompletaFinanceiro() {
+
+    const campos = elementosFaturaFinanceiro();
+
+    if (!campos.cartao?.value || !campos.mes?.value) {
+
+        alert("Selecione o cartão e o mês da fatura.");
+        return;
+
+    }
+
+    const dataPagamento =
+        campos.dataPagamento?.value;
+
+    if (
+        !dataPagamento ||
+        dataPagamento > obterDataHojeFinanceiro()
+    ) {
+
+        alert("Informe uma data de pagamento válida.");
+        return;
+
+    }
+
+    const parcelasPendentes =
+        parcelasFaturaFinanceiro().filter(
+            parcela => saldoParcelaFatura(parcela) > 0
+        );
+
+    if (parcelasPendentes.length === 0) {
+
+        alert("Não existem parcelas pendentes nesta fatura.");
+        return;
+
+    }
+
+    const totalPendente =
+        parcelasPendentes.reduce(
+            (soma, parcela) =>
+                soma + saldoParcelaFatura(parcela),
+            0
+        );
+
+    const confirmar = confirm(
+
+        "CONFIRMAR PAGAMENTO DA FATURA?\n\n" +
+
+        "Cartão: " +
+        campos.cartao.value + "\n" +
+
+        "Mês: " +
+        campos.mes.value + "\n" +
+
+        "Quantidade de parcelas: " +
+        parcelasPendentes.length + "\n" +
+
+        "Valor total a pagar: " +
+        formatarDinheiro(totalPendente / 100) + "\n" +
+
+        "Data do pagamento: " +
+        formatarDataFinanceiro(dataPagamento) + "\n\n" +
+
+        "Todas as parcelas pendentes deste mês serão quitadas."
+
+    );
+
+    if (!confirmar) {
+        return;
+    }
+
+    const backup =
+        JSON.stringify(lancamentosFinanceiros);
+
+    const idPagamentoFatura =
+        "fatura-" + Date.now();
+
+    parcelasPendentes.forEach(parcela => {
+
+        const saldo =
+            saldoParcelaFatura(parcela);
+
+        const historico =
+            Array.isArray(parcela.historicoPagamentos)
+                ? parcela.historicoPagamentos
+                : [];
+
+        parcela.historicoPagamentos = [
+
+            ...historico,
+
+            {
+                id: idPagamentoFatura,
+                data: dataPagamento,
+                valor: saldo / 100,
+                tipo: "Fatura"
+            }
+
+        ];
+
+        parcela.valorPago =
+            centavosFaturaFinanceiro(parcela.valor) / 100;
+
+        parcela.situacao = "Pago";
+
+        parcela.dataPagamento =
+            dataPagamento;
+
+    });
+
+    try {
+
+        salvarLancamentosFinanceiros();
+
+    } catch (erro) {
+
+        lancamentosFinanceiros =
+            JSON.parse(backup);
+
+        mostrarLancamentosFinanceiros();
+
+        mostrarFaturaFinanceiro();
+
+        alert("Não foi possível salvar o pagamento da fatura.");
+
+        return;
+
+    }
+
+    mostrarLancamentosFinanceiros();
+
+    mostrarFaturaFinanceiro();
+
+    alert(
+
+        "Fatura paga com sucesso!\n\n" +
+
+        "Parcelas quitadas: " +
+        parcelasPendentes.length + "\n" +
+
+        "Valor pago: " +
+        formatarDinheiro(totalPendente / 100)
+
+    );
 
 }
 
