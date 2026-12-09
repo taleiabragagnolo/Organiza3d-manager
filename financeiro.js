@@ -1207,10 +1207,12 @@ function mostrarLancamentosFinanceiros(
         return;
     }
 
+    
     const lista =
         Array.isArray(listaPersonalizada)
             ? listaPersonalizada
-            : lancamentosFinanceiros;
+            : filtrarLancamentosFinanceiros();
+
 
     if (lista.length === 0) {
         listaLancamentos.innerHTML =
@@ -2796,12 +2798,131 @@ function protegerPagamentosCompraFinanceiro(
 
 }
 
+// =========================================
+// FILTROS DOS LANÇAMENTOS FINANCEIROS
+// =========================================
+
+function filtrarLancamentosFinanceiros() {
+
+    const tipo =
+        filtroTipoFinanceiro?.value || "";
+
+    const situacao =
+        filtroSituacaoFinanceiro?.value || "";
+
+    const dataInicial =
+        filtroDataInicialFinanceiro?.value || "";
+
+    const dataFinal =
+        filtroDataFinalFinanceiro?.value || "";
+
+    return lancamentosFinanceiros.filter(lancamento => {
+
+        const data = lancamento.data || "";
+
+        if (
+            tipo &&
+            tipo.toLowerCase() !== "todos" &&
+            tipo.toLowerCase() !== "todas" &&
+            lancamento.tipo !== tipo
+        ) {
+            return false;
+        }
+
+        if (
+            situacao &&
+            situacao.toLowerCase() !== "todos" &&
+            situacao.toLowerCase() !== "todas" &&
+            lancamento.situacao !== situacao
+        ) {
+            return false;
+        }
+
+        if (dataInicial && data < dataInicial) {
+            return false;
+        }
+
+        if (dataFinal && data > dataFinal) {
+            return false;
+        }
+
+        return true;
+
+    });
+
+}
+
+function aplicarFiltrosFinanceiro() {
+
+    const dataInicial =
+        filtroDataInicialFinanceiro?.value || "";
+
+    const dataFinal =
+        filtroDataFinalFinanceiro?.value || "";
+
+    if (
+        dataInicial &&
+        dataFinal &&
+        dataInicial > dataFinal
+    ) {
+
+        alert(
+            "A data inicial não pode ser maior que a data final."
+        );
+
+        return;
+
+    }
+
+    mostrarLancamentosFinanceiros();
+
+}
+
+function limparFiltrosFinanceiro() {
+
+    if (filtroTipoFinanceiro) {
+        filtroTipoFinanceiro.selectedIndex = 0;
+    }
+
+    if (filtroSituacaoFinanceiro) {
+        filtroSituacaoFinanceiro.selectedIndex = 0;
+    }
+
+    if (filtroDataInicialFinanceiro) {
+        filtroDataInicialFinanceiro.value = "";
+    }
+
+    if (filtroDataFinalFinanceiro) {
+        filtroDataFinalFinanceiro.value = "";
+    }
+
+    mostrarLancamentosFinanceiros();
+
+}
+
+function iniciarFiltrosFinanceiro() {
+
+    botaoAplicarFiltrosFinanceiro?.addEventListener(
+        "click",
+        aplicarFiltrosFinanceiro
+    );
+
+    botaoLimparFiltrosFinanceiro?.addEventListener(
+        "click",
+        limparFiltrosFinanceiro
+    );
+
+}
+
+
 // =========================
 // INICIALIZAÇÃO
 // ========================
+
 
 
 normalizarLancamentosFinanceiros();
 prepararFormularioFinanceiro();
 mostrarLancamentosFinanceiros();
 iniciarFaturasFinanceiro();
+iniciarFiltrosFinanceiro();
