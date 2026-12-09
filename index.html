@@ -6668,6 +6668,100 @@
 
 </div>
 
+<!-- ========================================= -->
+<!-- CONTROLE DE FATURAS DO CARTÃO DE CRÉDITO -->
+<!-- ========================================= -->
+
+<h3>💳 Faturas do cartão de crédito</h3>
+
+<div class="formulario">
+
+    <div class="linha">
+
+        <div class="campo">
+            <label for="financeiro-fatura-cartao">
+                Cartão de crédito
+            </label>
+
+            <select id="financeiro-fatura-cartao">
+                <option value="">
+                    Selecione o cartão
+                </option>
+            </select>
+        </div>
+
+        <div class="campo">
+            <label for="financeiro-fatura-mes">
+                Mês da fatura
+            </label>
+
+            <input
+                type="month"
+                id="financeiro-fatura-mes">
+        </div>
+
+        <div class="campo">
+            <label for="financeiro-fatura-data-pagamento">
+                Data do pagamento
+            </label>
+
+            <input
+                type="date"
+                id="financeiro-fatura-data-pagamento">
+        </div>
+
+    </div>
+
+    <div class="cards">
+
+        <div class="card">
+            <span>Valor total da fatura</span>
+            <strong id="financeiro-fatura-total">
+                R$ 0,00
+            </strong>
+        </div>
+
+        <div class="card">
+            <span>Valor pago</span>
+            <strong id="financeiro-fatura-pago">
+                R$ 0,00
+            </strong>
+        </div>
+
+        <div class="card">
+            <span>Valor pendente</span>
+            <strong id="financeiro-fatura-pendente">
+                R$ 0,00
+            </strong>
+        </div>
+
+    </div>
+
+    <button
+        type="button"
+        id="financeiro-consultar-fatura">
+        Consultar fatura
+    </button>
+
+    <button
+        type="button"
+        id="financeiro-baixar-fatura"
+        class="botao-principal"
+        disabled>
+        Dar baixa em toda a fatura
+    </button>
+
+    <h4>Parcelas da fatura</h4>
+
+    <div id="financeiro-lista-fatura">
+        <p>Selecione o cartão e o mês da fatura.</p>
+    </div>
+
+</div>
+
+<!-- FIM DO CONTROLE DE FATURAS -->
+
+
 <h3>Lançamentos financeiros</h3>
 
 <div id="lista-financeiro">

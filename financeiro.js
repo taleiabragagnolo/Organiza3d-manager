@@ -888,10 +888,13 @@ function normalizarLancamentosFinanceiros() {
                     situacao = "Pendente";
                 }
 
-                return {
-                    id:
-                        lancamento.id ||
-                        Date.now() + indice,
+                
+return {
+    ...lancamento,
+    id:
+        lancamento.id ||
+        Date.now() + indice,
+
 
                     tipo:
                         lancamento.tipo ===
@@ -1704,10 +1707,345 @@ if (menuFinanceiro) {
     );
 }
 
+// =========================================
+// CONTROLE DE FATURAS DO CARTÃO DE CRÉDITO
+// =========================================
+
+function elementosFaturaFinanceiro() {
+
+    return {
+        cartao: document.getElementById(
+            "financeiro-fatura-cartao"
+        ),
+
+        mes: document.getElementById(
+            "financeiro-fatura-mes"
+        ),
+
+        dataPagamento: document.getElementById(
+            "financeiro-fatura-data-pagamento"
+        ),
+
+        total: document.getElementById(
+            "financeiro-fatura-total"
+        ),
+
+        pago: document.getElementById(
+            "financeiro-fatura-pago"
+        ),
+
+        pendente: document.getElementById(
+            "financeiro-fatura-pendente"
+        ),
+
+        lista: document.getElementById(
+            "financeiro-lista-fatura"
+        ),
+
+        botaoBaixar: document.getElementById(
+            "financeiro-baixar-fatura"
+        )
+    };
+
+}
+
+function despesasCartaoFinanceiro() {
+
+    return lancamentosFinanceiros.filter(
+        lancamento =>
+            lancamento.tipo === "Despesa" &&
+            lancamento.formaPagamento === "Cartão de crédito"
+    );
+
+}
+
+function nomeCartaoFinanceiro(lancamento) {
+
+    return String(
+        lancamento.cartao || "Cartão não informado"
+    ).trim() || "Cartão não informado";
+
+}
+
+function parcelasFaturaFinanceiro() {
+
+    const campos = elementosFaturaFinanceiro();
+
+    if (!campos.cartao?.value || !campos.mes?.value) {
+        return [];
+    }
+
+    return despesasCartaoFinanceiro().filter(
+        lancamento =>
+
+            nomeCartaoFinanceiro(lancamento) ===
+                campos.cartao.value &&
+
+            String(
+                lancamento.dataVencimento || ""
+            ).slice(0, 7) === campos.mes.value
+    );
+
+}
+
+function centavosFaturaFinanceiro(valor) {
+
+    return Math.round(Number(valor || 0) * 100);
+
+}
+
+function saldoParcelaFatura(lancamento) {
+
+    return Math.max(
+        0,
+        centavosFaturaFinanceiro(lancamento.valor) -
+        centavosFaturaFinanceiro(lancamento.valorPago)
+    );
+
+}
+
+function atualizarCartoesFaturaFinanceiro() {
+
+    const campos = elementosFaturaFinanceiro();
+
+    if (!campos.cartao || !campos.mes) {
+        return;
+    }
+
+    const cartaoSelecionado = campos.cartao.value;
+
+    const cartoes = [
+        ...new Set(
+            despesasCartaoFinanceiro().map(
+                nomeCartaoFinanceiro
+            )
+        )
+    ].sort();
+
+    campos.cartao.replaceChildren(
+        new Option("Selecione o cartão", "")
+    );
+
+    cartoes.forEach(cartao => {
+
+        campos.cartao.add(
+            new Option(cartao, cartao)
+        );
+
+    });
+
+    if (cartoes.includes(cartaoSelecionado)) {
+
+        campos.cartao.value = cartaoSelecionado;
+
+    } else if (cartoes.length === 1) {
+
+        campos.cartao.value = cartoes[0];
+
+    }
+
+    if (!campos.mes.value) {
+
+        campos.mes.value =
+            obterDataHojeFinanceiro().slice(0, 7);
+
+    }
+
+    if (
+        campos.dataPagamento &&
+        !campos.dataPagamento.value
+    ) {
+
+        campos.dataPagamento.value =
+            obterDataHojeFinanceiro();
+
+    }
+
+}
+
+// =========================================
+// EXIBIR FATURA DO CARTÃO DE CRÉDITO
+// =========================================
+
+function mostrarFaturaFinanceiro() {
+
+    const campos = elementosFaturaFinanceiro();
+
+    if (!campos.lista || !campos.cartao || !campos.mes) {
+        return;
+    }
+
+    const parcelas = parcelasFaturaFinanceiro();
+
+    const total = parcelas.reduce(
+        (soma, parcela) =>
+            soma + centavosFaturaFinanceiro(parcela.valor),
+        0
+    );
+
+    const pendente = parcelas.reduce(
+        (soma, parcela) =>
+            soma + saldoParcelaFatura(parcela),
+        0
+    );
+
+    const pago = total - pendente;
+
+    campos.total.textContent =
+        formatarDinheiro(total / 100);
+
+    campos.pago.textContent =
+        formatarDinheiro(pago / 100);
+
+    campos.pendente.textContent =
+        formatarDinheiro(pendente / 100);
+
+    campos.botaoBaixar.disabled = pendente <= 0;
+
+    if (!campos.cartao.value || !campos.mes.value) {
+
+        campos.lista.innerHTML =
+            "<p>Selecione o cartão e o mês da fatura.</p>";
+
+        return;
+
+    }
+
+    if (parcelas.length === 0) {
+
+        campos.lista.innerHTML =
+            "<p>Nenhuma parcela encontrada neste mês.</p>";
+
+        return;
+
+    }
+
+    campos.lista.innerHTML = "";
+
+    parcelas.sort((a, b) =>
+        String(a.dataVencimento || "").localeCompare(
+            String(b.dataVencimento || "")
+        )
+    );
+
+    parcelas.forEach(parcela => {
+
+        const saldo = saldoParcelaFatura(parcela);
+
+        const valorPago =
+            centavosFaturaFinanceiro(parcela.valor) - saldo;
+
+        const situacao =
+            saldo === 0
+                ? "Pago"
+                : valorPago > 0
+                    ? "Parcial"
+                    : "Pendente";
+
+        const item = document.createElement("div");
+
+        item.className = "formulario";
+
+        item.innerHTML = `
+
+            <strong>
+                ${escaparTexto(parcela.descricao || "Despesa")}
+            </strong>
+
+            <p>
+                Parcela:
+                ${Number(parcela.parcelaNumero || 1)}
+                /
+                ${Number(parcela.parcelaTotal || 1)}
+            </p>
+
+            <p>
+                Vencimento:
+                ${formatarDataFinanceiro(parcela.dataVencimento)}
+            </p>
+
+            <p>
+                Valor da parcela:
+                ${formatarDinheiro(Number(parcela.valor || 0))}
+            </p>
+
+            <p>
+                Valor pago:
+                ${formatarDinheiro(valorPago / 100)}
+            </p>
+
+            <p>
+                Valor pendente:
+                ${formatarDinheiro(saldo / 100)}
+            </p>
+
+            <p>
+                Situação:
+                <strong>${situacao}</strong>
+            </p>
+
+        `;
+
+        campos.lista.appendChild(item);
+
+    });
+
+}
+
+// =========================================
+// ATIVAR CONSULTA DE FATURAS
+// =========================================
+
+function iniciarFaturasFinanceiro() {
+
+    const campos = elementosFaturaFinanceiro();
+
+    if (!campos.cartao || !campos.mes) {
+        return;
+    }
+
+    atualizarCartoesFaturaFinanceiro();
+
+    mostrarFaturaFinanceiro();
+
+    document.getElementById(
+        "financeiro-consultar-fatura"
+    )?.addEventListener("click", () => {
+
+        atualizarCartoesFaturaFinanceiro();
+
+        mostrarFaturaFinanceiro();
+
+    });
+
+    campos.cartao.addEventListener(
+        "change",
+        mostrarFaturaFinanceiro
+    );
+
+    campos.mes.addEventListener(
+        "change",
+        mostrarFaturaFinanceiro
+    );
+
+    document.querySelector(
+        '[data-pagina="financeiro"]'
+    )?.addEventListener("click", () => {
+
+        atualizarCartoesFaturaFinanceiro();
+
+        mostrarFaturaFinanceiro();
+
+    });
+
+}
+
 // =========================
 // INICIALIZAÇÃO
 // ========================
 
+
 normalizarLancamentosFinanceiros();
 prepararFormularioFinanceiro();
 mostrarLancamentosFinanceiros();
+iniciarFaturasFinanceiro();
