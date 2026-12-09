@@ -129,14 +129,38 @@ const menuFinanceiro =
 // ARMAZENAMENTO
 // =========================
 
+
 function salvarLancamentosFinanceiros() {
+
     localStorage.setItem(
         "organiza3d_financeiro",
         JSON.stringify(
             lancamentosFinanceiros
         )
     );
+
+    if (
+        typeof window.atualizarDashboardCompleto ===
+        "function"
+    ) {
+
+        try {
+
+            window.atualizarDashboardCompleto();
+
+        } catch (erro) {
+
+            console.error(
+                "Erro ao atualizar o Dashboard:",
+                erro
+            );
+
+        }
+
+    }
+
 }
+
 
 function calcularVencimentoParcelaFinanceiro(
     primeiroVencimento,

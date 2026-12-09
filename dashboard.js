@@ -1295,16 +1295,16 @@
                 financeiro
             );
 
-                const resultadoDisponivel =
-            resumoFinanceiro.saldo -
-            resumoVendas
-                .custoProdutosVendidos -
-            resumoVendas
-                .fretesClientes -
-            resumoVendas
-                .valorDestinadoFalhas -
-            resumoVendas
-                .valorDestinadoConsumoInterno;
+               
+const resultadoDisponivel =
+    resumoFinanceiro.saldo -
+    resumoVendas
+        .fretesClientes -
+    resumoVendas
+        .valorDestinadoFalhas -
+    resumoVendas
+        .valorDestinadoConsumoInterno;
+
 
         const resumoProdutos =
             calcularProdutosDashboard(
