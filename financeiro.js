@@ -216,12 +216,27 @@ function (filamento) {
         return [];
     }
 
+   
     const idsAnteriores =
         Array.isArray(
             filamento.lancamentosFinanceirosIds
         )
             ? filamento.lancamentosFinanceirosIds
             : [];
+
+    const idsProtegidos =
+        protegerPagamentosCompraFinanceiro(
+            "Filamento",
+            filamento.id,
+            idsAnteriores
+        );
+
+    if (idsProtegidos !== null) {
+
+        return idsProtegidos;
+
+    }
+
 
     lancamentosFinanceiros =
         lancamentosFinanceiros.filter(
@@ -477,12 +492,27 @@ function sincronizarCompraInsumoFinanceiro(
     const prefixoGrupo =
         configuracao.prefixoGrupo;
 
+    
     const idsAnteriores =
         Array.isArray(
             item.lancamentosFinanceirosIds
         )
             ? item.lancamentosFinanceirosIds
             : [];
+
+    const idsProtegidos =
+        protegerPagamentosCompraFinanceiro(
+            origem,
+            item.id,
+            idsAnteriores
+        );
+
+    if (idsProtegidos !== null) {
+
+        return idsProtegidos;
+
+    }
+
 
     // Remove somente lançamentos automáticos
     // anteriormente vinculados a este cadastro.
@@ -1624,9 +1654,26 @@ window.excluirLancamentoFinanceiro =
                 }
             );
 
+        
         if (!lancamento) {
             return;
         }
+
+        if (
+            centavosFaturaFinanceiro(
+                lancamento.valorPago
+            ) > 0
+        ) {
+
+            alert(
+                "Este lançamento possui pagamentos registrados.\n\n" +
+                "Regularize ou estorne o pagamento antes de excluir."
+            );
+
+            return;
+
+        }
+
 
         const confirmar = confirm(
             `Deseja excluir o lançamento "${lancamento.descricao}"?`
@@ -2662,6 +2709,66 @@ function estornarFaturaCompletaFinanceiro() {
     }
 
     executarEstornoFinanceiro(parcelas);
+
+}
+
+// =========================================
+// PROTEÇÃO DOS PAGAMENTOS REGISTRADOS
+// =========================================
+
+function protegerPagamentosCompraFinanceiro(
+    origem,
+    origemId,
+    idsAnteriores
+) {
+
+    const vinculados =
+        lancamentosFinanceiros.filter(lancamento =>
+
+            (
+                lancamento.origem === origem &&
+                String(lancamento.origemId) ===
+                    String(origemId)
+            ) ||
+
+            idsAnteriores.some(
+                id =>
+                    String(id) ===
+                    String(lancamento.id)
+            )
+
+        );
+
+    const possuiPagamentos =
+        vinculados.some(lancamento =>
+
+            centavosFaturaFinanceiro(
+                lancamento.valorPago
+            ) > 0 ||
+
+            (
+                Array.isArray(
+                    lancamento.historicoPagamentos
+                ) &&
+                lancamento.historicoPagamentos.length > 0
+            )
+
+        );
+
+    if (!possuiPagamentos) {
+        return null;
+    }
+
+    alert(
+        "Esta compra possui pagamentos registrados.\n\n" +
+        "Os lançamentos financeiros existentes serão preservados.\n\n" +
+        "Caso tenha alterado valores, parcelas, cartão ou vencimentos, " +
+        "confira os dados no Financeiro."
+    );
+
+    return vinculados.map(
+        lancamento => lancamento.id
+    );
 
 }
 
